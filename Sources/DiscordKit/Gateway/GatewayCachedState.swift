@@ -32,12 +32,18 @@ public class CachedState: ObservableObject {
     /// Populates the cache using the provided event.
     /// - Parameter event: An incoming Gateway "ready" event.
     func configure(using event: ReadyEvt) {
-        event.guilds.forEach(appendOrReplace(_:))
-        dms = event.private_channels
+        // Unwrap DecodeThrowable<PreloadedGuild> to PreloadedGuild
+        let unwrappedGuilds = event.guilds.compactMap { try? $0.unwrap() }
+        unwrappedGuilds.forEach(appendOrReplace(_:))
+        
+        // Unwrap DecodeThrowable<Channel> to Channel
+        dms = event.private_channels.compactMap { try? $0.unwrap() }
         user = event.user
         event.users.forEach(appendOrReplace(_:))
         event.merged_members.enumerated().forEach { (idx, guildMembers) in
-            members[event.guilds[idx].id] = guildMembers.first(where: { $0.user_id == event.user.id })
+            if let unwrappedGuild = try? event.guilds[idx].unwrap() {
+                members[unwrappedGuild.id] = guildMembers.first(where: { $0.user_id == event.user.id })
+            }
         }
         print(members)
     }
